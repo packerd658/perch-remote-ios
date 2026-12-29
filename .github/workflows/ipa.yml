@@ -1,0 +1,30 @@
+name: Build the iPhone app
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ipa:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install xcodegen
+      - run: xcodegen generate
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild -project PerchRemote.xcodeproj -scheme PerchRemote -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build | tail -60
+      - name: Package the .ipa
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/PerchRemote.app Payload/
+          zip -qry Perch-Remote.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Perch-Remote
+          path: Perch-Remote.ipa
+          if-no-files-found: error
